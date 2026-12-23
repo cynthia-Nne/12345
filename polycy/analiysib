@@ -1042,4 +1042,60 @@ Keep these for your learning, technical evidence and discussions with ECS.
 | Dataverse metadata queries | [Microsoft – Query metadata using the Web API](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api) |
 
 
+Hi Sarah,
 
+Thanks for looping Shaf in.
+
+Hi Shaf,
+
+I work within the Cloud and DevOps team supporting the NDR programme. We are currently repurposing an existing Power Platform sandbox environment for the NDR Release 3 Local Authority (LA) Portal.
+
+The requirement is to provision a Power Pages website using the Customer Self-Service template with the Enhanced Data Model, similar to the existing CT Portal.
+
+However, when attempting to provision the website, we encountered the following error:
+
+“The environment doesn't have a Dynamics 365 app installed, please select an environment that has a Dynamics 365 app to use this template.”
+
+Following discussions with the LA Portal development team, they confirmed that we could install a Dynamics 365 application to satisfy the template prerequisite.
+
+We subsequently attempted to install the following applications through the Power Platform Admin Centre:
+- Dynamics 365 CE Foundation
+- Dynamics 365 Customer Service Analytics
+- Dynamics 365 Customer Service Intelligence
+All three installations failed with solution dependency and component import errors, including the following:
+
+“The import has failed because component (...) of type 20 is not declared in the solution file as a root component.”
+
+Error codes: -2147188678 and -2147188685.
+Investigation and findings
+I carried out further investigations using the Dataverse Web API and PowerShell to compare the underlying environment configuration with our existing working CT environments.
+
+The investigation confirmed that the NDR LA Portal environment has a Standard Dataverse schema, whereas our existing CT environments, including VOA-BST-DEV, have a Full Dataverse schema.
+
+My understanding is that the environment was originally provisioned without the Enable Dynamics 365 apps option selected and that the underlying schema cannot be changed in place.
+
+Power Pages Core is already installed, so standard Power Pages templates, such as Blank or Starter layouts, should still be available. However, the requested Customer Self-Service template has a Dynamics 365 dependency.
+Environment details
+Item	Value
+Environment	VOA-NGR-LAP-R3-DEV
+Type	Sandbox
+Region	United Kingdom
+Schema type	Standard
+Environment URL	voangrlapr3dev.crm11.dynamics.com
+Tenant ID	ac52f73c-fd1a-4a9a-8e7a-4a248f3139e1
+Environment ID	d73122a6-1322-e058-aaaf-fa628c9901a1
+Organisation ID	0ec16a59-fc96-f111-b8cf-6045bdd20ba0
+Guidance required
+Could you please advise on the following?
+1. Is there a supported way to enable Dynamics 365 capabilities within the existing environment, including through Microsoft backend intervention, or would we need to provision a new environment?
+2. Is there a specific Dynamics 365 application or solution that can be installed to satisfy the Customer Self-Service template prerequisites within a Standard schema environment?
+3. If neither is possible, would you recommend proceeding with a Blank or Starter template using the Enhanced Data Model, or provisioning a new environment with Dynamics 365 applications enabled?
+4. If this requires a formal Microsoft support case, could you advise on the appropriate route for raising this and assist with directing it to the relevant team?
+We would ideally like to retain the existing environment where possible, subject to the technical requirements.
+
+I have further technical details, error logs and screenshots that I can share. I'm also happy to arrange a short call to walk through the findings if that would be easier.
+
+Many thanks for your support.
+
+Kind regards,
+Cynthia
