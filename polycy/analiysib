@@ -1099,3 +1099,32 @@ Many thanks for your support.
 
 Kind regards,
 Cynthia
+
+
+
+**Subject: RE: InRule Instance / Licences**
+
+Hi All,
+
+Following my investigation into the InRule licensing configuration across the 11 CRM API App Services and a review of the InRule Support Portal, I have identified a total of 10 licence keys registered under HMRC, of which four appear to be in use.
+
+Please see the breakdown below.
+
+| Licence type | Total | In use | Expiry date |
+|---|---:|---:|---|
+| irAuthor | 1 | 1 | 05 November 2027 |
+| irX for Microsoft Dynamics CRM | 1 | 1 | 05 November 2027 |
+| irServer Cloud | 4 | 1 | Never |
+| irCatalog Cloud | 4 | 1 | Never |
+| **Total** | **10** | **4** | |
+
+I have also reviewed the InRule licence files deployed across all 11 CRM API App Services and confirmed that the same irServer Cloud and irCatalog Cloud licence key pair is configured across all environments.
+
+Of the four licence keys identified as being in use, two have an expiry date of 5 November 2027, while the remaining two have no expiry date.
+
+The remaining six licence keys, comprising three irServer Cloud and three irCatalog Cloud keys, appear to be unused across the environments reviewed.
+
+I hope this provides some clarity on the current InRule licence allocation and utilisation across our environments.
+
+Kind regards,  
+Cynthia
