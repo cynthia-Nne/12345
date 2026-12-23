@@ -1,35 +1,1045 @@
-You can work through this yourself with Claude Code's `!` prefix, which runs a shell command directly without calling the model, so it works even while the model is broken.
+5. Message to send to Vivek and the architect
+Hi Vivek,
 
-**1. See what's configured.** At the Claude prompt, type:
-```
-! cat /etc/claude-code/managed-settings.json
-! env | grep -Ei 'anthropic|claude|aws|gaitor'
-```
-Look for any setting with `HAIKU` or `SMALL_FAST` in the name. If there isn't one, that's very likely your bug.
+Following further investigation into the LA Portal Power Pages provisioning issue, I have identified a difference in the underlying Dataverse schema between the existing CT environments and the repurposed NDR LA Portal DEV environment.
 
-**2. Find out which model names the gateway accepts.** This may not work, because it depends on how GAITOR is built, but it's quick to try:
-```
-! curl -s -H "Authorization: Bearer $GAITOR_API_KEY" https://api.gaitor.nonprod.aipt.ns2n.corp.hmrc.gov.uk/v1/models
-```
-If you get a list back, look for the Haiku entry and copy its exact name. If you get an error or a web page back, the endpoint doesn't exist. Check the GAITOR README or Confluence page for a model list instead.
+I validated the environment metadata using PowerShell and confirmed that the existing CT environments have a Full schema, whereas VOA-NGR-LAP-R3-DEV has a Standard schema.
 
-**3. Add the Haiku mapping.** You don't need to change your `podman` command. Edit the settings file on your host, outside the container:
-```bash
-nano ~/.claude-gaitor/settings.json
+The Standard schema indicates that Dynamics 365 applications were not enabled during the original environment provisioning. This prevents us from meeting the Dynamics 365 prerequisites for the Customer Self-Service template specified in section 6 of the ECG.
+
+Microsoft documentation confirms that the schema cannot be changed after provisioning.
+
+We therefore need to agree whether to provision a new Dynamics 365-enabled environment with a Full schema or retain the existing environment and use a non-Dynamics Power Pages template.
+
+The ECG will also need clarification, as section 5 specifies no Dynamics 365 first-party applications, while section 6 requires the Customer Self-Service template.
+
+6. Microsoft documentation for your evidence
+- Microsoft – SchemaType definitions
+- Microsoft – SchemaType Standard restrictions
+- Microsoft – Dynamics 365 Power Pages template prerequisites
+
+1. Comparing CT and NDR environments
+From your PowerShell results:
+Environment	SchemaType	Dynamics 365 enabled
+VOA-BST-DEV	Full	✅ Yes
+VOA-BST-DEV2	Full	✅ Yes
+VOA-BST-PORTAL-DEV	Full	✅ Yes
+VOA-BST-PORTAL-TEST	Full	✅ Yes
+VOA-NGR-LAP-R3-DEV	Standard	❌ No
+Microsoft officially defines these schema types as follows. Microsoft Learn
+Schema	Meaning
+Standard	Dataverse environment without Dynamics 365 applications enabled.
+Full	Includes the core Dynamics 365 tables supporting Sales, Customer Service and Marketing.
+2. Why your installations are failing
+This explains the pattern of issues we have encountered.
+- Missing Case (incident) table.
+- Missing Customer Service dependencies.
+- Dynamics 365 CE Foundation installation failure.
+- Customer Service Analytics installation failure.
+- Customer Service Intelligence installation failure.
+- Customer Self-Service Power Pages template validation error.
+The individual installation errors may have additional causes, but the Standard schema is a confirmed blocker for the requested Dynamics 365 template.
+3. Can we change Standard to Full?
+No, you cannot directly change the existing schema from Standard to Full.
+
+Microsoft explicitly confirms that the schema is determined during environment provisioning, is not visible in the Power Platform Admin Centre and cannot subsequently be changed. Microsoft Learn
+
+This also explains why we couldn't find the setting in the environment overview earlier.
+4. What I recommend for the LA Portal
+If the architect confirms that the Customer Self-Service template is mandatory, request a new environment with the following configuration.
+Configuration	Required value
+Environment name	VOA-NGR-LAP-R3-DEV, subject to availability
+Type	Sandbox
+Region	United Kingdom
+Dataverse	Yes
+Enable Dynamics 365 apps	Yes
+SchemaType	Full
+Automatically deploy apps	Confirm minimum required application
+Sample data	No
+Language	English (United Kingdom)
+Currency	GBP
+Power Pages	Enhanced Data Model
+Template	Customer Self-Service
+
+
+# NDR R3 – LA Portal Power Platform and Power Pages DEV Setup
+
+I've broken this into a meeting update, a detailed technical summary, outstanding activities and a personal learning section so you can confidently explain what you have done and answer technical questions during the meeting.
+
+---
+
+# PART 1 – Meeting update
+
+## 1. What to say during your stand-up
+
+> Yesterday and this morning, I worked on the NDR Release 3 Local Authority Portal DEV environment configuration, following the Environment Configuration Guide provided by the delivery team.
+>
+> We are repurposing an existing unused Power Platform environment that was originally provisioned in August. I updated the environment details and validated the Dataverse configuration, region, environment type, security group and auditing settings.
+>
+> I then proceeded with provisioning the Power Pages website using the Customer Self-Service template and Enhanced Data Model, as specified in the ECG. However, the provisioning was blocked because Power Pages could not detect a qualifying Dynamics 365 application within the environment.
+>
+> I investigated this by comparing the existing working CT Portal environment against the new NDR LA Portal environment. I reviewed the installed Dynamics 365 applications, managed solutions, Dataverse tables and solution installation dependencies.
+>
+> I also performed further investigations using the Dataverse Web API and PowerShell to retrieve the underlying environment metadata.
+>
+> Through this investigation, I identified that the working CT environments have a Full Dataverse schema, whereas our NDR LA Portal environment has a Standard schema. This confirms that Dynamics 365 applications were not enabled during the original provisioning of the environment.
+>
+> Microsoft documentation confirms that this schema cannot be changed in place once the environment has been provisioned.
+>
+> There is also a discrepancy in the ECG. Section 5 specifies no Dynamics 365 first-party applications, while section 6 requires the Customer Self-Service template, which has a Dynamics 365 dependency.
+>
+> I would like us to agree with the architect, delivery team and ECS whether we should provision a new Dynamics 365-enabled environment or retain the existing environment and use an alternative Power Pages template.
+>
+> The environment itself is available and operational, but the requested Power Pages website provisioning remains blocked pending that decision.
+
+---
+
+# PART 2 – Detailed technical work completed
+
+## 2. Objective of the activity
+
+The objective is to provision a dedicated, isolated Power Platform development environment for the **NDR Release 3 Local Authority Portal**.
+
+The environment will support:
+
+- LA Portal application development.
+- Power Pages website configuration.
+- Unit testing.
+- Smoke testing.
+- Dataverse configuration.
+- Future integration testing.
+- Authentication and authorisation configuration.
+- CI/CD deployment preparation.
+
+The environment must use synthetic or developer test data only.
+
+---
+
+## 3. Environment configuration completed and validated
+
+The team decided to reuse an existing Power Platform environment that had previously been provisioned but was reportedly unused.
+
+I updated the environment details and reviewed its configuration against the ECG.
+
+| Configuration | Actual configuration | Status |
+|---|---|---|
+| Environment name | `VOA-NGR-LAP-R3-DEV` | ✅ Completed |
+| Environment type | Sandbox | ✅ Verified |
+| Region | United Kingdom | ✅ Verified |
+| Environment state | Ready | ✅ Verified |
+| Dataverse database | Existing database available | ✅ Verified |
+| Environment URL | `voangrlapr3dev.crm11.dynamics.com` | ✅ Verified |
+| Dataverse version | 9.2.26114.166 | ✅ Verified |
+| Security group | DYN-D365-DEV-SG | 🟠 Confirm approved reuse |
+| Auditing | Enabled | ✅ Verified |
+| Audit retention | 30 days | ✅ Verified |
+| Administration mode | Disabled | ✅ Verified |
+| Managed Environment | No | 🟠 Confirm tenant standard |
+| Refresh cadence | Frequent | ✅ Verified |
+| Original creation date | 13 August 2026 | ✅ Verified |
+| Dynamics 365 schema | Standard | 🔴 Blocker |
+| Database isolation | Existing database being reused | 🟠 Requires validation |
+| Currency | GBP required | Pending verification |
+| Language | English (United Kingdom) required | Pending verification |
+
+### Additional finding
+
+During the investigation, I identified two existing solutions within the repurposed environment.
+
+- `PowerPagesDemo`
+- `VO Deletions Transfer`
+
+These indicate previous configuration activity.
+
+Although the environment was considered unused, these solutions need to be reviewed before any reset, deletion or decommissioning activity.
+
+The ECG also specifies a new isolated database, so we need confirmation that reusing the existing database is acceptable.
+
+---
+
+# 4. Power Pages provisioning activity
+
+I accessed the Power Pages Maker Portal and selected the NDR LA Portal DEV environment.
+
+The intention was to provision the website using the configuration specified in section 6 of the ECG.
+
+| Property | Required configuration |
+|---|---|
+| Technology | Microsoft Power Pages |
+| Website name | NDR LA Portal - DEV |
+| Template | Customer Self-Service |
+| Data model | Enhanced Data Model |
+| Management application | Power Pages Management |
+| Website table | `mspp_website` |
+| Proposed hostname | `voangrlapr3dev.powerappsportals.com` |
+| Custom domain | Not required for DEV |
+| Authentication | Microsoft Entra B2B |
+| Data | Synthetic test data only |
+
+### Error encountered
+
+During template selection, Power Pages returned the following validation error.
+
+> The environment doesn't have a Dynamics 365 app installed, please select an environment that has a Dynamics 365 app to use this template.
+
+This prevented the website from being provisioned.
+
+### Current status
+
+- Power Pages Core is installed.
+- The Power Pages Maker Portal is accessible.
+- The environment is selectable.
+- Customer Self-Service template provisioning is blocked.
+- The website has not been successfully created.
+- The Enhanced Data Model for the proposed website has not yet been validated.
+
+---
+
+# 5. Investigation and troubleshooting performed
+
+## Investigation 1 – Power Pages Core validation
+
+I reviewed the Power Pages Core application through the Power Platform Admin Centre.
+
+**Navigation**
+
+Power Platform Admin Centre → Environments → VOA-NGR-LAP-R3-DEV → Dynamics 365 apps → Power Pages Core → Details
+
+| Item | Finding |
+|---|---|
+| Power Pages Core | Installed |
+| Installed version | Appears to be 1.1.2610.280 |
+| Update available | Yes |
+| Microsoft minimum for enhanced Customer Self-Service template | 1.1.2602.230 |
+
+The installed version appears to meet the documented minimum requirement for the Enhanced Data Model version of the Customer Self-Service template.
+
+This shifted the investigation towards the Dynamics 365 application dependencies.
+
+[Microsoft documentation – Enhanced Data Model](https://learn.microsoft.com/en-us/power-pages/admin/enhanced-data-model)
+
+---
+
+## Investigation 2 – Comparison with existing CT Portal
+
+I reviewed the working CT environment, `VOA-BST-DEV`, to understand how the existing portal had been provisioned.
+
+I compared its installed Dynamics 365 applications against the NDR LA Portal DEV environment.
+
+| Application | CT DEV | NDR LA Portal DEV |
+|---|---|---|
+| Dynamics 365 CE Foundation | Installed | Installation failed |
+| Dynamics 365 Sales Enterprise | Installed | Not observed as installed |
+| Customer Service Analytics | Installed | Installation failed |
+| Customer Service Intelligence | Installed | Installation failed |
+| Customer Service Business Skills | Installed | Installed |
+| Customer Voice | Installed | Installed |
+| Dynamics 365 Service Agents | Installed | Not observed |
+| Channel Integration Framework | Installed | Not observed |
+| Power Pages Core | Installed | Installed |
+| Customer Self-Service Portal | Working | Blocked |
+| Dataverse schema | Full | Standard |
+
+### Finding
+
+The CT environment has additional Dynamics 365 capabilities and underlying dependencies that are absent from the NDR environment.
+
+However, the new NDR portal should only contain the components required by its approved design. We should avoid replicating the entire CT application footprint unnecessarily.
+
+---
+
+## Investigation 3 – Dynamics 365 application installation
+
+During troubleshooting, I attempted to install and validate Dynamics 365 components available through the Power Platform Admin Centre.
+
+### Installation results
+
+| Application | Result |
+|---|---|
+| Dynamics 365 Customer Service Business Skills | ✅ Installed |
+| Dynamics 365 Customer Voice | ✅ Present |
+| Dynamics 365 Customer Service Analytics | ❌ Failed |
+| Dynamics 365 Customer Service Intelligence | ❌ Failed |
+| Dynamics 365 CE Foundation | ❌ Failed |
+
+### Error 1 – Customer Service Analytics
+
+**Error code** `-2147188685`
+
+The installation reported missing solution dependencies.
+
+| Missing component | Purpose |
+|---|---|
+| `msdynce_Service` | Core Customer Service solution |
+| `incident` | Case table |
+| CSR Manager | Customer Service security role |
+| `msdynce_CustomerServiceHub` | Customer Service Hub application |
+| `msdyn_CustomerServiceWorkspace` | Customer Service Workspace |
+
+The application was dependent on components that were unavailable in the target environment.
+
+### Error 2 – Customer Service Intelligence
+
+**Error code** `-2147188678`
+
+The solution import failed because a required component was not declared as a root component in the solution.
+
+### Error 3 – Dynamics 365 CE Foundation
+
+**Error code** `-2147188678`
+
+The installation of the CE Foundation anchor solution also failed with a component import error involving component type 20.
+
+Microsoft identifies component type 20 as a security role.
+
+### Conclusion
+
+The installation failures provided evidence of solution dependency and import problems. The subsequent schema investigation identified a separate, confirmed environment-level restriction.
+
+The failed analytics and intelligence packages are not established prerequisites for the Power Pages template, so further retries have been paused.
+
+---
+
+## Investigation 4 – Power Apps managed and unmanaged solutions
+
+I accessed the Power Apps Maker Portal to investigate the solutions installed within the Dataverse environment.
+
+**Navigation**
+
+Power Apps → Environment → Solutions → Managed / Unmanaged
+
+### Managed solutions identified
+
+- Customer Service Business Skills.
+- Sales Business Skills.
+- Dynamics 365 Customer Voice.
+- Insights and Analytics for Dynamics 365.
+- Power Apps Checker.
+- VO Deletions Transfer.
+- Contextual Help.
+
+### Unmanaged solutions identified
+
+- PowerPagesDemo.
+- Common Data Services Default Solution.
+- Default Solution.
+
+The core Customer Service and Sales application solutions were not evident in the visible solution list.
+
+---
+
+## Investigation 5 – Dataverse table validation
+
+I reviewed the Dataverse tables through Power Apps.
+
+**Navigation**
+
+Power Apps → Tables → All
+
+The investigation focused on the availability of Dynamics 365-specific tables and components.
+
+| Table | Logical name | Finding |
+|---|---|---|
+| Case | `incident` | Missing dependency reported |
+| Case Status History | Separate table | Available |
+| Account | `account` | Further verification |
+| Contact | `contact` | Further verification |
+| Enhanced Power Pages Website | `mspp_website` | Further verification |
+| Classic Portal Website | `adx_website` | Further verification |
+
+### Important finding
+
+The availability of the Case Status History table does not establish that the Dynamics 365 Case table exists.
+
+The solution installation logs specifically identified `incident` as a missing dependency.
+
+---
+
+## Investigation 6 – Dataverse Web API
+
+I performed read-only API queries directly against the environment to investigate the installed solutions independently of the graphical user interface.
+
+### Query to retrieve Dynamics 365 solutions
+
+```http
+GET /api/data/v9.2/solutions?$select=uniquename,friendlyname&$filter=startswith(uniquename,'msdynce')
 ```
-Add this, merging it into the existing `{ }` if the file already has content:
-```json
-{
-  "env": {
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "bedrock/<haiku-name-from-step-2>",
-    "ANTHROPIC_SMALL_FAST_MODEL": "bedrock/<haiku-name-from-step-2>"
-  }
-}
+
+The query returned several shared Dynamics 365-related solutions.
+
+| Solution | Availability |
+|---|---|
+| `msdynce_AppCommon` | Present |
+| `msdynce_KnowledgeManagement` | Present |
+| `msdynce_ServiceLevelAgreement` | Present |
+| `msdynce_PortalPrivacyExtensions` | Present |
+| `msdynce_SocialProfile` | Present |
+| `msdynce_CustomerCareIntelligenceBots` | Present |
+| `msdynce_Service` | Not observed in returned screenshots |
+| `msdynce_Sales` | Not observed in returned screenshots |
+
+This demonstrated that several shared Microsoft components were present, while the required Dynamics 365 capabilities remained unavailable.
+
+The presence of Microsoft Dynamics-related solution names alone does not establish that the environment was provisioned with Dynamics 365 enabled.
+
+---
+
+## Investigation 7 – PowerShell environment metadata analysis
+
+**This was the most important part of the investigation because it established the underlying provisioning configuration.**
+
+I used the Power Platform Administration PowerShell module to retrieve the environment metadata and compare schema types across the CT and NDR environments.
+
+### PowerShell script used
+
+```powershell
+Get-AdminPowerAppEnvironment | ForEach-Object {
+
+    [PSCustomObject]@{
+        Environment = $_.DisplayName
+        Created     = $_.CreatedTime
+        SchemaType  = $_.Internal.properties.
+                      linkedEnvironmentMetadata.schemaType
+    }
+
+} | Sort-Object SchemaType, Environment |
+    Format-Table -AutoSize
 ```
-That folder is mounted into the container, so this setting sticks between runs.
 
-**4. Restart and test.** Exit Claude (`/exit`), run your `podman run` command again, and type `hello`.
+### Results
 
-**5. If it still fails, find which model name is being rejected.** Run `/doctor` inside Claude. Also look in `~/.claude-gaitor/debug/` on your host, where the latest log shows the exact model ID sent with the failed request. Whatever name is in that request is the one the gateway rejected, so you'll know which setting to change. In `/model`, try the other models listed to see if any of them work.
+| Environment | SchemaType |
+|---|---|
+| VOA-BST-DEV | Full |
+| VOA-BST-DEV2 | Full |
+| VOA-BST-PORTAL-DEV | Full |
+| VOA-BST-PORTAL-TEST | Full |
+| VOA-BST-PPE | Full |
+| **VOA-NGR-LAP-R3-DEV** | **Standard** |
+| VOA-NGR-NDR-MO | Standard |
+| VOA-NGR-NDR-PPE | Standard |
+| VOA-NGR-NDR-PRD | Standard |
 
-If step 2 gives you nothing and there's no model list in the docs, send me the output of step 1 and the debug log line. You can blank out anything that looks like a key or token, and I'll tell you exactly what to put in.
+### Root cause identified
+
+The NDR LA Portal DEV environment was originally provisioned with a **Standard Dataverse schema**.
+
+The working CT environments were provisioned with a **Full Dataverse schema**.
+
+Microsoft confirms that Standard represents a non-Dynamics-enabled Dataverse environment, while Full includes the underlying Dynamics 365 capabilities. [learn.microsoft.com](https://learn.microsoft.com/cs-cz/power-apps/developer/data-platform/webapi/reference/organizationdetail?view=dataverse-latest\&utm_source=chatgpt.com)
+
+This explains why the requested Dynamics 365 Customer Self-Service template cannot currently be provisioned.
+
+---
+
+# 6. Root cause analysis
+
+```mermaid
+flowchart TD
+    A["Existing unused DEV environment"] --> B["Repurposed for NDR LA Portal"]
+    B --> C["Standard Dataverse schema"]
+    C --> D["Dynamics 365 applications unavailable"]
+    D --> E["Missing Customer Service dependencies"]
+    D --> F["Customer Self-Service template validation fails"]
+    E --> G["Application installation failures"]
+    F --> H["Power Pages provisioning blocked"]
+```
+
+### Confirmed root cause
+
+The existing environment was provisioned with a Standard schema, which does not support the Dynamics 365 applications required for the requested template.
+
+### Contributing factors
+
+- An existing environment was reused.
+- The underlying schema type was not visible in the normal Admin Centre environment details.
+- The ECG specifies conflicting application and template requirements.
+- Shared Dynamics 365 components were visible within the environment, making the underlying provisioning configuration less obvious.
+- The existing CT environment has a different application and schema configuration.
+
+---
+
+# 7. Discrepancy identified in the ECG
+
+This is an important point to raise with the architect.
+
+| ECG section | Requirement |
+|---|---|
+| Section 5 | New isolated Dataverse database |
+| Section 5 | Dynamics 365 first-party applications — None |
+| Section 6 | Customer Self-Service template |
+| Section 6 | Enhanced Data Model |
+| Section 6 | Power Pages Management application |
+| Section 6 | Website record in `mspp_website` |
+
+The Customer Self-Service template is a Dynamics 365-dependent template.
+
+Therefore, the requirement for no Dynamics 365 first-party applications needs clarification against the requirement to use Customer Self-Service.
+
+There is also a separate decision required regarding the reuse of an existing database versus the requested new isolated database.
+
+---
+
+# 8. Proposed resolution options
+
+| Requirement | Option 1 – New Full schema environment | Option 2 – Existing Standard environment |
+|---|---|---|
+| Retain existing environment | No | Yes |
+| Dynamics 365 enabled | Yes | No |
+| Customer Self-Service template | Supported with required app | Unsupported |
+| Blank Power Pages template | Supported | Supported |
+| Enhanced Data Model | Supported | Supported |
+| Entra B2B authentication | Supported | Supported |
+| Additional Dynamics licensing assessment | Required | Depends on design |
+| New isolated database | Yes | Requires clarification |
+| Additional portal customisation | Depends on design | Potentially greater |
+| ECG amendment | Required | Required |
+| ECS involvement | Required | Required for governance and identity |
+
+## My recommendation
+
+If the delivery team specifically requires the Customer Self-Service template, I recommend **Option 1 — provision a new Dynamics 365-enabled sandbox environment**.
+
+This would align with the requested new isolated database and provide the foundation required for the Dynamics 365 template.
+
+The minimum required Dynamics 365 application and licensing should be confirmed before provisioning.
+
+If the portal will primarily use custom Dataverse tables, forms and API integrations, the architect should also consider whether a blank Power Pages template would meet the business requirements without introducing unnecessary Dynamics 365 dependencies.
+
+---
+
+# 9. Proposed configuration for the replacement environment
+
+Subject to architectural agreement.
+
+| Setting | Proposed value |
+|---|---|
+| Environment name | VOA-NGR-LAP-R3-DEV |
+| Environment type | Sandbox |
+| Region | United Kingdom |
+| Add Dataverse database | Yes |
+| **Enable Dynamics 365 apps** | **Yes** |
+| **Expected SchemaType** | **Full** |
+| Automatically deploy applications | Agreed minimum application |
+| Deploy sample apps and data | No |
+| Currency | GBP |
+| Language | English (United Kingdom) |
+| Security group | Approved NDR LA Portal DEV group |
+| Auditing | Enabled |
+| Managed Environment | HMRC tenant standard |
+| Power Pages data model | Enhanced |
+| Template | Customer Self-Service |
+| Authentication | Microsoft Entra B2B |
+| Website visibility | Private during initial configuration |
+| Custom domain | Not required for DEV |
+
+The environment name and URL will depend on the agreed transition plan and availability.
+
+The existing environment should remain intact until its contents have been reviewed and the replacement approach has been approved.
+
+---
+
+# 10. Outstanding activities and dependencies
+
+| Activity | Owner | Status |
+|---|---|---|
+| Repurpose existing environment | Cloud | ✅ Completed |
+| Validate environment configuration | Cloud | ✅ Completed |
+| Validate Dataverse availability | Cloud | ✅ Completed |
+| Investigate Power Pages error | Cloud | ✅ Completed |
+| Compare CT and NDR configuration | Cloud | ✅ Completed |
+| Investigate installation dependencies | Cloud | ✅ Completed |
+| Validate schema using PowerShell | Cloud | ✅ Completed |
+| Identify provisioning blocker | Cloud | ✅ Completed |
+| Confirm template requirement | Architecture/Delivery | 🔴 Decision required |
+| Resolve ECG discrepancy | Architecture/Delivery | 🔴 Decision required |
+| Confirm replacement environment approach | ECS/Cloud | 🔴 Pending |
+| Confirm Dynamics 365 licensing | ECS/Platform owner | Pending |
+| Review existing solutions | Cloud/Delivery | Pending |
+| Confirm security group | ECS/Cloud | Pending |
+| Provision Power Pages website | Cloud | Blocked |
+| Validate Enhanced Data Model | Cloud | Blocked |
+| Configure developer access | ECS | Pending |
+| Configure enterprise application | ECS/Identity | Pending |
+| Configure Entra B2B authentication | ECS/Delivery | Pending |
+| Validate DLP policy | ECS/Cloud | Pending |
+| Confirm Dataverse capacity | Platform owner | Pending |
+| Validate backup and restoration | Platform owner | Pending |
+| Configure pipeline application user | Cloud/ECS | Pending |
+| Complete configuration handover | Cloud | Pending |
+
+---
+
+# 11. Questions to raise during the meeting
+
+I would recommend asking the following questions.
+
+### Architecture and delivery team
+
+1. Is the Customer Self-Service template mandatory, or was it selected because the existing CT Portal uses it?
+2. Does the NDR LA Portal require Dynamics 365 Customer Service functionality, such as Cases and Knowledge Management?
+3. Can the delivery team use a blank Power Pages template with the Enhanced Data Model?
+4. Can section 5 of the ECG be updated to reflect the required Dynamics 365 dependencies?
+5. Is reusing the existing Dataverse database acceptable against the requirement for a new isolated database?
+
+### ECS and Power Platform team
+
+6. Can ECS provision a new sandbox with Dynamics 365 applications enabled?
+7. Which minimum Dynamics 365 application should be deployed to satisfy the Customer Self-Service template?
+8. Do we have the appropriate licensing and available Dataverse capacity?
+9. Can we retain the agreed environment naming convention and URL?
+10. Do we need a dedicated NDR LA Portal security group?
+11. What is the expected provisioning timeline?
+
+### Identity team
+
+12. Are we replicating the existing CT B2B authentication pattern?
+13. Will a separate enterprise application and app registration be provisioned for NDR?
+14. Is external B2B configuration required during DEV?
+
+---
+
+# PART 3 – Personal technical learning
+
+This section is to help you understand what happened technically and build your Power Platform knowledge as a Cloud and DevOps engineer.
+
+## 12. Understanding the architecture
+
+The following represents the intended logical architecture from the ECG, subject to the outstanding design decisions.
+
+```mermaid
+flowchart TD
+    A["Local Authority users"] --> B["Microsoft Entra B2B"]
+    B --> C["NDR Power Pages website"]
+    D["Developers"] --> E["Power Pages Design Studio"]
+    E --> C
+    C --> F["Dataverse"]
+    F --> G["Contacts and portal configuration"]
+    F --> H["Business data and custom tables"]
+    C --> I["Approved integration layer"]
+    I --> J["Scrubbing Centre and APIM"]
+    J --> K["Backend services or DEV mocks"]
+    K --> L["VOSTA / Bridge"]
+    K --> M["Azure Service Bus"]
+```
+
+The exact integration implementation still needs to follow the approved design. The ECG excludes direct portal access to VOSTA and Service Bus credentials.
+
+### What each component does
+
+| Component | Purpose |
+|---|---|
+| Power Platform environment | Logical boundary for applications, configuration, data and permissions |
+| Dataverse | Managed data platform containing tables, relationships, security roles and business logic |
+| Power Pages | Website platform for internal or external users |
+| Power Apps | Application development and Dataverse management |
+| Dynamics 365 | Business applications providing prebuilt functionality |
+| Power Automate | Workflow and process automation |
+| Microsoft Entra B2B | External identity and authentication |
+| APIM | API management, security and integration control |
+| Service Bus | Asynchronous backend messaging |
+| Azure DevOps | Source control, deployment and release automation |
+
+---
+
+## 13. Standard vs Full Dataverse schema
+
+This is the biggest learning from this activity.
+
+When creating a Power Platform environment with a Dataverse database, there is an important setting called **Enable Dynamics 365 apps**.
+
+That decision determines the underlying Dynamics 365 capabilities of the database.
+
+| Capability | Standard | Full |
+|---|---|---|
+| Dataverse | Yes | Yes |
+| Custom tables | Yes | Yes |
+| Canvas apps | Yes | Yes |
+| Model-driven apps | Yes | Yes |
+| Power Automate | Yes | Yes |
+| Power Pages blank template | Yes | Yes |
+| Enhanced Data Model | Yes | Yes |
+| Core Dynamics 365 business tables | No | Yes |
+| Dynamics 365 Sales installation | No | Supported |
+| Dynamics 365 Customer Service installation | No | Supported |
+| Dynamics 365 portal templates | No | Supported with prerequisites |
+| Direct in-place schema change | No | No |
+
+### Azure analogy
+
+Think of the schema selection as a foundational provisioning decision.
+
+It is similar to choosing a resource configuration during Azure deployment that determines which capabilities the resource can support throughout its lifetime.
+
+Renaming the resource, changing its security group or updating its URL does not change that original provisioning decision.
+
+That is exactly what happened with the repurposed LA Portal environment.
+
+Microsoft confirms that the schema cannot be changed after creation. [learn.microsoft.com](https://learn.microsoft.com/en-us/power-platform/admin/unified-experience/tutorial-install-finance-operations-provisioning-app?utm_source=chatgpt.com)
+
+---
+
+## 14. Difference between Full schema and Enhanced Data Model
+
+These are two separate concepts that can easily cause confusion.
+
+| Feature | Full schema | Enhanced Data Model |
+|---|---|---|
+| Technology | Dataverse | Power Pages |
+| Purpose | Enables Dynamics 365 capabilities | Defines how the website configuration is stored |
+| Configured during | Dataverse provisioning | Power Pages site provisioning |
+| Controls | Dynamics business tables and application support | Website configuration structure |
+| Relevant setting | Enable Dynamics 365 apps | Enhanced Data Model |
+| Required for NDR | If using Dynamics template | Yes, according to ECG |
+
+The possible configurations include:
+
+| Dataverse schema | Power Pages model | Supported combination |
+|---|---|---|
+| Standard | Enhanced | Yes, with compatible templates |
+| Full | Enhanced | Yes |
+| Full | Classic | Existing supported sites |
+| Standard | Customer Self-Service template | No |
+
+For the exact Customer Self-Service requirement, the intended combination is a **Full Dataverse schema, qualifying Dynamics 365 application and Enhanced Power Pages Data Model**.
+
+---
+
+## 15. Difference between classic and enhanced Power Pages
+
+| Feature | Classic / Standard model | Enhanced model |
+|---|---|---|
+| Website table | `adx_website` | `mspp_website` |
+| Management application | Portal Management | Power Pages Management |
+| Configuration storage | Traditional portal tables | Enhanced configuration structure |
+| Website solution support | More limited | Improved solution integration |
+| ALM | Traditional portal deployment approach | Enhanced solution-based ALM |
+| Existing CT Portal | As described in ECG | No |
+| New NDR Portal | No | Required |
+
+The Enhanced Data Model is particularly relevant to your DevOps responsibilities because it improves how website configuration can be included in solutions and managed through application lifecycle management.
+
+[Microsoft documentation – Enhanced Data Model](https://learn.microsoft.com/en-us/power-pages/admin/enhanced-data-model)
+
+---
+
+## 16. Managed vs unmanaged solutions
+
+You encountered both during this investigation.
+
+### Unmanaged solutions
+
+Typically used during development.
+
+- Components can be edited.
+- Developers can customise functionality.
+- Suitable for development environments.
+- Can be exported as managed or unmanaged solutions.
+
+Examples from your environment include:
+
+- PowerPagesDemo.
+- Default Solution.
+- Common Data Services Default Solution.
+
+### Managed solutions
+
+Typically used for controlled deployment and distribution.
+
+- Components are packaged.
+- Customisation can be restricted.
+- Support managed upgrades and application lifecycle management.
+- Commonly used in downstream environments.
+
+Examples include:
+
+- Customer Voice.
+- Power Apps Checker.
+- Customer Service Business Skills.
+
+### Recommended DevOps deployment approach
+
+```mermaid
+flowchart TD
+    A["DEV unmanaged solution"] --> B["Export and unpack"]
+    B --> C["Azure DevOps Git repository"]
+    C --> D["Build and validate"]
+    D --> E["Managed solution artefact"]
+    E --> F["SIT"]
+    F --> G["UAT"]
+    G --> H["PPE"]
+    H --> I["Production"]
+```
+
+This is a proposed ALM approach for your learning. The actual NDR deployment pipeline and environment sequence remain subject to the programme design.
+
+---
+
+## 17. Understanding the PowerShell command you used
+
+```powershell
+Get-AdminPowerAppEnvironment
+```
+
+Retrieves Power Platform environments accessible through your administrative permissions.
+
+```powershell
+ForEach-Object
+```
+
+Processes each environment individually.
+
+```powershell
+[PSCustomObject]
+```
+
+Creates a structured PowerShell object that contains only the properties you want to display.
+
+```powershell
+$_.DisplayName
+```
+
+Retrieves the current environment's display name.
+
+```powershell
+$_.CreatedTime
+```
+
+Retrieves the original environment creation timestamp.
+
+```powershell
+$_.Internal.properties.linkedEnvironmentMetadata.schemaType
+```
+
+Retrieves the underlying Dataverse schema classification exposed through the environment metadata.
+
+This was the key property that enabled you to identify the provisioning difference.
+
+```powershell
+Sort-Object SchemaType, Environment
+```
+
+Groups the results by schema type and sorts the environment names.
+
+```powershell
+Format-Table -AutoSize
+```
+
+Displays the results in a readable table.
+
+### Reusable PowerShell script for future provisioning checks
+
+You can retain this for future Power Platform deployment activities.
+
+```powershell
+$environmentNames = @(
+    "VOA-NGR-LAP-R3-DEV",
+    "VOA-BST-DEV",
+    "VOA-BST-PORTAL-DEV"
+)
+
+$results = Get-AdminPowerAppEnvironment |
+    Where-Object {
+        $_.DisplayName -in $environmentNames
+    } |
+    ForEach-Object {
+
+        $metadata = $_.Internal.properties.linkedEnvironmentMetadata
+        $schema = $metadata.schemaType
+
+        $dynamicsCapability = switch ($schema) {
+            "Full"     { "Enabled" }
+            "Standard" { "Not enabled" }
+            default    { "Requires verification" }
+        }
+
+        [PSCustomObject]@{
+            Environment       = $_.DisplayName
+            EnvironmentID     = $_.EnvironmentName
+            EnvironmentType   = $_.EnvironmentType
+            Region            = $_.Location
+            Created           = $_.CreatedTime
+            SchemaType        = $schema
+            Dynamics365       = $dynamicsCapability
+            DataverseURL      = $metadata.instanceUrl
+        }
+    }
+
+$results |
+    Sort-Object Environment |
+    Format-Table -AutoSize
+```
+
+To export the results to CSV:
+
+```powershell
+$results | Export-Csv `
+    -Path ".\PowerPlatformEnvironmentValidation.csv" `
+    -NoTypeInformation
+```
+
+This script is read-only against Power Platform. The export writes a local CSV file. I have adapted it from your working command, but I have not executed it against your tenant.
+
+---
+
+## 18. Understanding the Dataverse Web API
+
+The Dataverse Web API allows you to query configuration and data programmatically using REST and OData.
+
+You used it to investigate environment components that were not immediately evident in the graphical interface.
+
+### Useful endpoints to remember
+
+| Endpoint | Purpose |
+|---|---|
+| `/api/data/v9.2/solutions` | Retrieve solution information |
+| `/api/data/v9.2/EntityDefinitions` | Retrieve table metadata |
+| `/api/data/v9.2/roles` | Retrieve security roles |
+| `/api/data/v9.2/systemusers` | Retrieve system users |
+| `/api/data/v9.2/WhoAmI` | Retrieve current user context |
+| `/api/data/v9.2/$metadata` | Retrieve API schema |
+
+### Useful OData parameters
+
+| Parameter | Purpose |
+|---|---|
+| `$select` | Specify required columns |
+| `$filter` | Filter returned records |
+| `$top` | Limit returned records |
+| `$orderby` | Sort results |
+| `$expand` | Retrieve related records |
+| `startswith()` | Match values beginning with a prefix |
+
+Example:
+
+```http
+GET /api/data/v9.2/solutions?$select=uniquename,friendlyname,version
+```
+
+For checking a specific table:
+
+```http
+GET /api/data/v9.2/EntityDefinitions?$select=LogicalName&$filter=LogicalName eq 'incident'
+```
+
+These are useful techniques for troubleshooting solution deployments and performing automated validation before pipeline deployments.
+
+---
+
+# PART 4 – Azure DevOps ticket update
+
+You can copy this into your existing LA Portal work item.
+
+## Title
+
+**NDR R3 LA Portal DEV – Power Pages provisioning blocked by Dataverse schema configuration**
+
+## Description
+
+The existing Power Platform sandbox environment has been repurposed for the NDR LA Portal DEV implementation.
+
+Environment configuration has been reviewed against the ECG. During Power Pages provisioning, the Customer Self-Service template returned a validation error indicating that a Dynamics 365 application was required.
+
+## Investigation completed
+
+- Reviewed Power Platform environment configuration.
+- Validated Dataverse availability and auditing configuration.
+- Reviewed Power Pages Core installation and version.
+- Compared working CT and NDR environments.
+- Investigated Dynamics 365 application installation failures.
+- Reviewed managed and unmanaged solutions.
+- Investigated Dataverse table dependencies.
+- Executed read-only Dataverse Web API queries.
+- Retrieved underlying Dataverse schema metadata using PowerShell.
+- Reviewed Microsoft documentation.
+
+## Root cause
+
+The existing NDR LA Portal DEV environment was originally provisioned with a Standard Dataverse schema.
+
+The working CT environment uses a Full schema.
+
+The Standard schema does not support the Dynamics 365 application prerequisites required for the Customer Self-Service template.
+
+## Impact
+
+- Customer Self-Service website provisioning is blocked.
+- Enhanced website configuration cannot be completed.
+- Portal authentication configuration and website handover are dependent on successful provisioning.
+- Potential impact on the agreed DEV environment delivery timeline.
+
+## Required decision
+
+Architecture and delivery teams to confirm whether to:
+
+1. Provision a new Dynamics 365-enabled environment with a Full schema and the required application dependencies.
+2. Retain the existing environment and adopt an alternative supported Power Pages template.
+
+## Evidence
+
+- PowerShell schema comparison.
+- Power Pages validation error.
+- Dynamics 365 installation failure logs.
+- Dataverse API investigation results.
+- ECG sections 5 and 6.
+- Microsoft platform documentation.
+
+**Status — Blocked pending architecture and ECS decision.**
+
+---
+
+# PART 5 – Interview and personal development example
+
+This is also a strong technical troubleshooting example for your future Cloud and DevOps interviews.
+
+## STAR example — Troubleshooting a complex platform provisioning issue
+
+### Situation
+
+I was responsible for configuring a Power Platform development environment for a new Local Authority Portal within HMRC's NDR programme. The team had agreed to reuse an existing sandbox environment to reduce provisioning effort.
+
+### Task
+
+My responsibility was to provision the Power Pages website in accordance with the Environment Configuration Guide and ensure that the environment was ready for development.
+
+### Action
+
+During provisioning, I encountered a Dynamics 365 application dependency error.
+
+I investigated the issue across several layers of the platform, including application installation logs, managed solutions, Dataverse tables and API metadata.
+
+I compared the failing environment with an existing working portal environment and used PowerShell to retrieve the underlying schema configuration across more than 20 environments.
+
+I identified that the working environments used a Full Dataverse schema, while the repurposed environment used a Standard schema.
+
+I validated the platform restriction against Microsoft documentation and identified conflicting requirements within the original configuration guide.
+
+I then developed two remediation options for architectural consideration.
+
+### Result
+
+I established the underlying environment provisioning blocker, identified a discrepancy in the configuration documentation and produced an evidence-based remediation recommendation.
+
+This prevented further speculative installation attempts and provided the team with the technical information required to make an informed provisioning decision.
+
+The final remediation and website delivery remain outstanding.
+
+---
+
+# PART 6 – Official Microsoft references
+
+Keep these for your learning, technical evidence and discussions with ECS.
+
+| Subject | Documentation |
+|---|---|
+| Standard and Full schema definitions | [Microsoft – OrganizationDetail](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/reference/organizationdetail?view=dataverse-latest) |
+| Schema restrictions and Dynamics 365 enablement | [Microsoft – Schema provisioning restrictions](https://learn.microsoft.com/en-us/power-platform/admin/unified-experience/tutorial-install-finance-operations-provisioning-app) |
+| Dynamics 365 application prerequisites | [Microsoft – Manage Dynamics 365 apps](https://learn.microsoft.com/en-us/power-platform/admin/manage-apps) |
+| Customer Service installation issues | [Microsoft – Troubleshooting Customer Service installation](https://learn.microsoft.com/en-us/troubleshoot/dynamics-365/customer-service/customer-service-admin-center/cant-install-dynamics-365-customer-service-apps-in-existing-environment) |
+| Customer Self-Service template | [Microsoft – Dynamics 365 templates](https://learn.microsoft.com/en-gb/power-pages/templates/dynamics-365-apps/overview) |
+| Enhanced Data Model | [Microsoft – Power Pages Enhanced Data Model](https://learn.microsoft.com/en-us/power-pages/admin/enhanced-data-model) |
+| Environment creation | [Microsoft – Create and manage environments](https://learn.microsoft.com/en-us/power-platform/admin/create-environment) |
+| Dataverse metadata queries | [Microsoft – Query metadata using the Web API](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query-metadata-web-api) |
+
+
+
